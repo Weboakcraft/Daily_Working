@@ -1,6 +1,6 @@
 {
   "appId": "in.oakcraft.dailytracker",
-  "appName": "Oakcraft Daily Tracker",
+  "appName": "Daily Tracker",
   "webDir": "www",
   "server": {
     "androidScheme": "https"

@@ -1,4 +1,7 @@
-# Oakcraft Daily Tracker — Android and iOS app
+# Daily Tracker — Android and iOS app
+
+On the phone the app is called **Daily Tracker** and uses its own icon (`mobile/resources/app-logo-source.png`, navy frame).
+The website keeps its own logo and favicon.
 
 The app is the same tracker as the website, packaged with [Capacitor](https://capacitorjs.com). The web files at the
 repository root (`*.html`, `css/`, `js/`, `assets/`) are copied into the app at build time, so every change to the
