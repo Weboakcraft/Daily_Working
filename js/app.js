@@ -524,6 +524,16 @@ export function downloadBlob(filename, blob) {
 
 // ============================ Shell & router ============================
 
+/* App mode (Android / iOS app): these five live in the bottom tab bar; everything else stays in the side panel. */
+const TABS = [
+  { href: 'employee.html#home', label: 'Dashboard', icon: 'home', key: 'employee:home' },
+  { href: 'employee.html#today', label: 'Today', icon: 'pen', key: 'employee:today' },
+  { href: 'employee.html#mis', label: 'My MIS', icon: 'calendar', key: 'employee:mis' },
+  { href: 'employee.html#history', label: 'My Reports', icon: 'doc', key: 'employee:history,reports:view' },
+  { href: 'employee.html#analytics', label: 'Analytics', icon: 'chart', key: 'employee:analytics' }
+];
+const TAB_KEYS = TABS.map((t) => t.key.split(',')[0]);
+
 function navFor(user) {
   const mgmt = user.role !== 'EMPLOYEE';
   const admin = user.role === 'ADMIN';
@@ -634,15 +644,21 @@ export async function boot(opts) {
   const groups = navFor(user);
   setHTML(app, html`<a class="skip-link" href="#main">Skip to content</a>
     <aside class="sidebar" aria-label="Main navigation">
+      <div class="drawer-head"><span class="avatar">${initials(user.name)}</span><span><strong>${user.name}</strong><span class="small">${titleCase(user.role)}${user.departmentName ? ' · ' + titleCase(user.departmentName) : ''}</span></span></div>
       <a class="brand brand-lg" href="${homeFor(user)}"><img src="assets/oakcraft-logo.png" alt="${session.settings.COMPANY_NAME}" width="156" height="132"><span><span class="brand-sub">${session.settings.APP_SUBTITLE}</span></span></a>
       ${groups.map((g) => html`<nav class="nav-group" aria-label="${g.title || 'My work'}">${g.title ? html`<div class="nav-group-title">${g.title}</div>` : ''}
-        ${g.items.map((it) => html`<a class="nav-link" href="${it.href}" data-key="${it.key}">${icon(it.icon)}<span>${it.label}</span></a>`)}</nav>`)}
+        ${g.items.map((it) => html`<a class="nav-link${TAB_KEYS.indexOf(it.key.split(',')[0]) >= 0 ? ' in-tabbar' : ''}" href="${it.href}" data-key="${it.key}">${icon(it.icon)}<span>${it.label}</span></a>`)}</nav>`)}
+      <nav class="nav-group drawer-account" aria-label="Account"><div class="nav-group-title">Account</div>
+        <a class="nav-link" href="employee.html#profile" data-key="employee:profile">${icon('user')}<span>Profile and password</span></a>
+        <button class="nav-link" type="button" data-logout-drawer>${icon('logout')}<span>Sign out</span></button></nav>
       <div class="sidebar-foot">${user.isDemo ? html`<p><span class="pill warn plain">Demo account</span></p>` : ''}Version ${CONFIG.APP_VERSION}</div>
     </aside>
     <div class="main">
       <div class="offline-bar hidden" role="status">You're offline. Changes to your report are kept on this device and saved when you reconnect.</div>
       <header class="topbar">
         <button class="btn ghost icon menu-btn" type="button" aria-label="Open menu" aria-expanded="false" data-menu>${icon('menu')}</button>
+        <span class="app-title">Daily Tracker</span>
+        <button class="btn ghost icon search-toggle" type="button" aria-label="Search" data-search-toggle>${icon('search')}</button>
         <div class="search" role="search">${icon('search')}
           <label class="sr-only" for="global-search">Search</label>
           <input id="global-search" type="search" autocomplete="off" placeholder="${user.role === 'EMPLOYEE' ? 'Search your reports and tasks' : 'Search people, reports, tasks, customers, orders'}" aria-controls="search-results" aria-expanded="false">
@@ -660,7 +676,10 @@ export async function boot(opts) {
         </div>
       </header>
       <main class="content" id="main" tabindex="-1"></main>
-    </div>`);
+    </div>
+    <nav class="tabbar" aria-label="My work">
+      ${TABS.map((t) => html`<a class="tab-link" href="${t.href}" data-key="${t.key}">${icon(t.icon)}<span>${t.label}</span></a>`)}
+    </nav>`);
   document.body.appendChild(app);
 
   let content = $('#main');
@@ -695,7 +714,7 @@ export async function boot(opts) {
     const my = ++token;
     ctx.isCurrent = () => my === token;
     ctx.route = name;
-    $$('.nav-link', app).forEach((a) => {
+    $$('.nav-link[data-key], .tab-link', app).forEach((a) => {
       const keys = a.dataset.key.split(',');
       if (keys.indexOf(page + ':' + name) >= 0) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
@@ -733,12 +752,19 @@ function bindShell(app, session) {
     scrim.className = 'nav-scrim';
     scrim.onclick = () => { app.classList.remove('nav-open'); scrim.remove(); menuBtn.setAttribute('aria-expanded', 'false'); };
     document.body.appendChild(scrim);
-    const first = $('.nav-link', app); if (first) first.focus();
+    /* Keyboard users land in the menu; on a touchscreen (app mode) that focus ring only looks like a selection. */
+    const first = $('.nav-link', app); if (first && !document.documentElement.classList.contains('app-mode')) first.focus();
   };
   const userBtn = $('[data-user-menu]', app), panel = $('[data-user-panel]', app);
   userBtn.onclick = (e) => { e.stopPropagation(); const open = panel.classList.toggle('hidden') === false; userBtn.setAttribute('aria-expanded', String(open)); };
   document.addEventListener('click', (e) => { if (!panel.contains(e.target)) { panel.classList.add('hidden'); userBtn.setAttribute('aria-expanded', 'false'); } });
   $('[data-logout]', app).onclick = () => logout();
+  $('[data-logout-drawer]', app).onclick = () => logout();
+  const searchToggle = $('[data-search-toggle]', app);
+  searchToggle.onclick = () => {
+    const open = app.querySelector('.topbar').classList.toggle('search-open');
+    if (open) $('#global-search').focus();
+  };
 
   const clock = $('[data-clock]', app);
   const tick = () => {

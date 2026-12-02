@@ -6,9 +6,11 @@
     "androidScheme": "https"
   },
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "auto"
   },
   "ios": {
     "contentInset": "automatic"
-  }
+  },
+  "backgroundColor": "#EEF3FA"
 }

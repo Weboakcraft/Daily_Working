@@ -9,6 +9,14 @@
 import { CONFIG } from './config.js';
 
 /* Keeps the app's own files in the browser, so a second visit does not re-download them. */
+/*
+ * App mode: the Android / iOS app (and a preview frame named "oc-appview") get the phone-app layout —
+ * blue header, bottom tab bar, everything else in the side panel. The website is unchanged.
+ */
+if ((window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || window.name === 'oc-appview') {
+  document.documentElement.classList.add('app-mode');
+}
+
 /* Not in the Android / iOS app: its files are already on the phone, and a service worker there would bypass the app's local file server. */
 if ('serviceWorker' in navigator && !window.Capacitor) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* unsupported or blocked */ }); });

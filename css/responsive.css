@@ -82,3 +82,91 @@
   .comp { grid-template-columns: 1fr 52px; }
   .comp .bar { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ============================ App mode (Android / iOS app) ============================
+ * Turned on by js/prefetch.js inside the Capacitor app. Blue app header, five-tab bottom bar
+ * (Dashboard, Today, My MIS, My Reports, Analytics) and everything else in the side panel.
+ * None of this applies to the website. */
+.drawer-head, .drawer-account, .app-title, .search-toggle, .tabbar { display: none; }
+
+.app-mode {
+  --brand: #1B4F8A; --brand-dark: #143A66; --brand-tint: #E7EFF9;
+  --mesh: #EEF3FA; --header-h: 56px; --tabbar-h: 64px; --r-panel: 14px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+.app-mode body { background: var(--mesh); overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+.app-mode .app { grid-template-columns: 1fr; }
+
+/* Header */
+.app-mode .topbar {
+  padding: 0 6px 0 4px; gap: 4px; border: 0; color: #fff;
+  background: linear-gradient(135deg, #1B4F8A 0%, #143A66 100%);
+  box-shadow: 0 2px 10px rgba(20, 58, 102, 0.28);
+  padding-top: env(safe-area-inset-top, 0px); height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
+}
+.app-mode .topbar .menu-btn, .app-mode .search-toggle { display: inline-flex; color: #fff; width: 44px; height: 44px; }
+.app-mode .topbar .btn.ghost:hover, .app-mode .topbar .btn.ghost:active { background: rgba(255, 255, 255, 0.14); }
+.app-mode .app-title { display: block; flex: 1 1 auto; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-mode .topbar .search { display: none; }
+.app-mode .topbar.search-open .search {
+  display: block; position: absolute; left: 0; right: 0; top: 100%; max-width: none;
+  padding: 8px 10px; background: #143A66; box-shadow: 0 6px 14px rgba(20, 58, 102, 0.25);
+}
+.app-mode .topbar.search-open .search > svg { left: 21px; top: 19px; }
+.app-mode .topbar.search-open .search-results { top: 54px; left: 10px; right: 10px; }
+.app-mode .topbar-right { margin-left: 0; }
+.app-mode .clock { display: none; }
+.app-mode .user-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: transparent; }
+.app-mode .topbar .avatar { background: #fff; color: var(--brand); }
+.app-mode .menu { color: var(--ink); }
+
+/* Side panel */
+.app-mode .sidebar {
+  position: fixed; z-index: 120; left: 0; top: 0; bottom: 0; width: min(300px, 84vw); height: 100%;
+  background: #fff; padding: 0 10px 20px; gap: 14px;
+  transform: translateX(-102%); transition: transform 0.22s ease-out; box-shadow: 0 0 40px rgba(16, 27, 45, 0.3);
+}
+.app-mode .app.nav-open .sidebar { transform: none; }
+.app-mode .nav-scrim { position: fixed; inset: 0; background: rgba(16, 27, 45, 0.45); z-index: 110; }
+.app-mode .sidebar .brand-lg { display: none; }
+.app-mode .drawer-head {
+  display: flex; align-items: center; gap: 12px; margin: 0 -10px; color: #fff;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 18px 18px;
+  background: linear-gradient(135deg, #1B4F8A 0%, #143A66 100%);
+}
+.app-mode .drawer-head .avatar { width: 44px; height: 44px; font-size: 16px; background: #fff; color: var(--brand); }
+.app-mode .drawer-head strong { display: block; font-size: 16px; line-height: 1.25; }
+.app-mode .drawer-head .small { display: block; color: #C8D8EC; font-size: 13px; }
+.app-mode .drawer-account { display: flex; }
+.app-mode .nav-link.in-tabbar { display: none; }
+.app-mode .nav-group:not(:has(.nav-link:not(.in-tabbar))) { display: none; }
+.app-mode .nav-link { padding: 11px 12px; font-size: 15px; }
+.app-mode button.nav-link { width: 100%; border: 0; background: none; font: inherit; cursor: pointer; text-align: left; }
+
+/* Content */
+.app-mode .content { padding: 16px 14px calc(var(--tabbar-h) + var(--safe-b) + 28px); max-width: none; }
+.app-mode h1 { font-size: 22px; }
+.app-mode .panel { border-color: #E1E8F2; box-shadow: 0 1px 3px rgba(20, 58, 102, 0.07); }
+.app-mode .btn.primary { background: var(--brand); border-color: var(--brand); }
+.app-mode .toasts { left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px); max-width: none; }
+.app-mode .sticky-bar { bottom: calc(var(--tabbar-h) + var(--safe-b)); }
+.app-mode .modal-backdrop { z-index: 300; }
+
+/* Bottom tab bar */
+.app-mode .tabbar {
+  display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
+  height: calc(var(--tabbar-h) + var(--safe-b)); padding: 6px 4px var(--safe-b);
+  background: #fff; border-top: 1px solid #DDE5F0; box-shadow: 0 -4px 16px rgba(20, 58, 102, 0.08);
+}
+.app-mode .tab-link {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0;
+  color: #6B7A90; text-decoration: none; font-size: 11px; font-weight: 500; line-height: 1.1; border-radius: 12px;
+}
+.app-mode .tab-link span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.app-mode .tab-link svg { width: 22px; height: 22px; padding: 3px 14px; box-sizing: content-box; border-radius: 999px; transition: background 0.15s; }
+.app-mode .tab-link[aria-current="page"] { color: var(--brand); font-weight: 600; }
+.app-mode .tab-link[aria-current="page"] svg { background: var(--brand-tint); }
+.app-mode .tab-link:active svg { background: var(--mesh-2); }
+/* Nothing may push the page sideways on a phone (the chart's screen-reader table ignored width: 1px). */
+.app-mode table.sr-only { display: block; }
+.app-mode .content { overflow-x: clip; }
