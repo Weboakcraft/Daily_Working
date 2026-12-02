@@ -3,6 +3,7 @@
 # Runs on every push to main that changes the app (html, css, js, assets, mobile/), or by hand from
 # Actions > "Build mobile apps" > Run workflow.
 #
+# Each release has the APK (install directly), the AAB (upload to Google Play) and an unsigned iOS build.
 # Download the newest Android app (always this link):
 #   https://github.com/Weboakcraft/daily_working/releases/latest/download/Oakcraft-Daily-Tracker.apk
 #
@@ -100,14 +101,17 @@ jobs:
         working-directory: mobile/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease bundleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Oakcraft-Daily-Tracker.apk"
-          ls -la "$GITHUB_WORKSPACE/Oakcraft-Daily-Tracker.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/Oakcraft-Daily-Tracker-PlayStore.aab"
+          ls -la "$GITHUB_WORKSPACE"/Oakcraft-Daily-Tracker*
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: Oakcraft-Daily-Tracker.apk
+          path: |
+            Oakcraft-Daily-Tracker.apk
+            Oakcraft-Daily-Tracker-PlayStore.aab
           retention-days: 30
 
   ios:
@@ -136,7 +140,7 @@ jobs:
         working-directory: mobile/ios/App
         run: |
           v="$(sed -n "s/.*APP_VERSION:[[:space:]]*'\([^']*\)'.*/\1/p" "$GITHUB_WORKSPACE/js/config.js" | head -n1)"
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos \
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
             -derivedDataPath build MARKETING_VERSION="${v:-1.0.0}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 30
           mkdir -p Payload
@@ -169,6 +173,7 @@ jobs:
           notes="Oakcraft Daily Tracker ${{ needs.android.outputs.version }} (build ${{ github.run_number }}) from commit ${GITHUB_SHA::7}.
 
           Android: download Oakcraft-Daily-Tracker.apk on the phone, open it and allow 'Install unknown apps' when asked.
+          Google Play: upload Oakcraft-Daily-Tracker-PlayStore.aab in Play Console (targets Android 16, API 36).
           iOS: the .ipa is unsigned and needs an Apple Developer account to install (see mobile/README.md)."
           gh release create "$tag" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Oakcraft Daily Tracker ${{ needs.android.outputs.version }} (build ${{ github.run_number }})" \

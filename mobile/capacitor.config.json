@@ -6,11 +6,17 @@
     "androidScheme": "https"
   },
   "android": {
-    "allowMixedContent": false,
-    "adjustMarginsForEdgeToEdge": "auto"
+    "allowMixedContent": false
   },
   "ios": {
-    "contentInset": "automatic"
+    "contentInset": "never"
   },
-  "backgroundColor": "#EEF3FA"
+  "backgroundColor": "#EEF3FA",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
 }

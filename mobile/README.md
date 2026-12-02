@@ -66,3 +66,18 @@ npx cap add android      # or: npx cap add ios  (macOS + Xcode)
 npx cap sync
 npx cap open android     # opens Android Studio
 ```
+
+## Google Play
+
+Each release also has `Oakcraft-Daily-Tracker-PlayStore.aab`, the file Google Play asks for. The app targets
+Android 16 (API 36, Capacitor 8), which Play requires for new apps and updates since 31 August 2026.
+
+When creating the app in Play Console:
+
+- Package name: `in.oakcraft.dailytracker` (cannot be changed later).
+- Play App Signing: choose to use your own key and upload `oakcraft-release.jks` (alias `oakcraft`), so phones that
+  installed the APK directly can update from Play.
+- Also needed: a privacy policy URL, the Data safety form, and a test login for Google's reviewers.
+- New personal developer accounts must run a closed test with 12 testers for 14 days before production;
+  organisation accounts (D-U-N-S number) skip that. For staff only, a private app through Managed Google Play is
+  another option.
