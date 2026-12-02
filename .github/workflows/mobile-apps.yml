@@ -1,0 +1,175 @@
+# Builds the Android APK and the iOS app from the tracker's web files and publishes them as a GitHub Release.
+#
+# Runs on every push to main that changes the app (html, css, js, assets, mobile/), or by hand from
+# Actions > "Build mobile apps" > Run workflow.
+#
+# Download the newest Android app (always this link):
+#   https://github.com/Weboakcraft/daily_working/releases/latest/download/Oakcraft-Daily-Tracker.apk
+#
+# Signing: the APK is signed with the keystore in these repository secrets
+# (Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Without them a temporary key is used and the run shows a warning.
+# Keep using the same key forever: phones only accept an update signed with the key of the installed app.
+#
+# iOS: the .ipa is built WITHOUT Apple signing, because that needs a paid Apple Developer account.
+# It cannot be installed on an iPhone as it is; see mobile/README.md.
+
+name: Build mobile apps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.html'
+      - 'css/**'
+      - 'js/**'
+      - 'assets/**'
+      - 'mobile/**'
+      - '.github/workflows/mobile-apps.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-apps
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read app version from js/config.js
+        id: ver
+        run: |
+          v="$(sed -n "s/.*APP_VERSION:[[:space:]]*'\([^']*\)'.*/\1/p" js/config.js | head -n1)"
+          echo "version=${v:-1.0.0}" >> "$GITHUB_OUTPUT"
+          echo "App version ${v}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Prepare the Android project
+        working-directory: mobile
+        run: |
+          npm ci --no-audit --no-fund
+          node copy-web.mjs
+          npx cap add android
+          npx @capacitor/assets generate --android --assetPath resources \
+            --iconBackgroundColor '#1b4f8a' --iconBackgroundColorDark '#1b4f8a' \
+            --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#ffffff'
+          npx cap sync android
+
+      - name: Set version and signing
+        working-directory: mobile
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export KEYSTORE_PATH="$RUNNER_TEMP/release.jks" KEYSTORE_PASSWORD="$KS_PASS" KEY_ALIAS="$KS_ALIAS" KEY_PASSWORD="$KS_KEYPASS"
+            echo "Signing with the keystore from repository secrets"
+          else
+            # No secrets yet: sign with a throwaway key so the APK still installs. Phones that install this
+            # build must uninstall it before an update signed with the permanent key can be installed.
+            pass="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/temp.jks" -alias temp -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$pass" -keypass "$pass" -dname "CN=Oakcraft temporary, O=Oakcraft, C=IN"
+            export KEYSTORE_PATH="$RUNNER_TEMP/temp.jks" KEYSTORE_PASSWORD="$pass" KEY_ALIAS="temp" KEY_PASSWORD="$pass"
+            echo "::warning::ANDROID_KEYSTORE_* secrets are not set. This APK is signed with a temporary key; add the secrets (see mobile/README.md) so updates install over the old app."
+          fi
+          VERSION_NAME="${{ steps.ver.outputs.version }}" VERSION_CODE="${{ github.run_number }}" node ci/configure-android.mjs
+
+      - name: Build the APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Oakcraft-Daily-Tracker.apk"
+          ls -la "$GITHUB_WORKSPACE/Oakcraft-Daily-Tracker.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: Oakcraft-Daily-Tracker.apk
+          retention-days: 30
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Prepare the iOS project
+        working-directory: mobile
+        run: |
+          npm ci --no-audit --no-fund
+          node copy-web.mjs
+          npx cap add ios
+          npx @capacitor/assets generate --ios --assetPath resources \
+            --iconBackgroundColor '#1b4f8a' --iconBackgroundColorDark '#1b4f8a' \
+            --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#ffffff'
+          npx cap sync ios
+
+      - name: Build the iOS app (unsigned)
+        working-directory: mobile/ios/App
+        run: |
+          v="$(sed -n "s/.*APP_VERSION:[[:space:]]*'\([^']*\)'.*/\1/p" "$GITHUB_WORKSPACE/js/config.js" | head -n1)"
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos \
+            -derivedDataPath build MARKETING_VERSION="${v:-1.0.0}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 30
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr "$GITHUB_WORKSPACE/Oakcraft-Daily-Tracker-iOS-unsigned.ipa" Payload
+          ls -la "$GITHUB_WORKSPACE/Oakcraft-Daily-Tracker-iOS-unsigned.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: Oakcraft-Daily-Tracker-iOS-unsigned.ipa
+          retention-days: 30
+
+  release:
+    needs: [android, ios]
+    if: always() && needs.android.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          tag="app-v${{ needs.android.outputs.version }}-build${{ github.run_number }}"
+          notes="Oakcraft Daily Tracker ${{ needs.android.outputs.version }} (build ${{ github.run_number }}) from commit ${GITHUB_SHA::7}.
+
+          Android: download Oakcraft-Daily-Tracker.apk on the phone, open it and allow 'Install unknown apps' when asked.
+          iOS: the .ipa is unsigned and needs an Apple Developer account to install (see mobile/README.md)."
+          gh release create "$tag" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Oakcraft Daily Tracker ${{ needs.android.outputs.version }} (build ${{ github.run_number }})" \
+            --notes "$notes" --latest

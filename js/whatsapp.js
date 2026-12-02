@@ -165,6 +165,12 @@ function shareDialog(message, opened) {
 
 /** Opens WhatsApp with the message. Must run inside the click handler so browsers allow the new tab. */
 export function openWhatsApp(message) {
+  /* In the Android / iOS app, navigating to wa.me hands the link to WhatsApp instead of opening a tab. */
+  if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+    window.location.href = whatsAppUrl(message);
+    shareDialog(message, true);
+    return;
+  }
   const w = window.open(whatsAppUrl(message), '_blank');
   if (w) { try { w.opener = null; } catch (e) { /* cross-origin */ } }
   shareDialog(message, !!w);

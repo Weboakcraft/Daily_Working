@@ -1,0 +1,21 @@
+{
+  "name": "oakcraft-daily-tracker-mobile",
+  "private": true,
+  "version": "1.5.0",
+  "description": "Android and iOS app wrapper for the Oakcraft Daily Working Tracker (Capacitor). The web files at the repository root are copied into www/ at build time.",
+  "scripts": {
+    "copy-web": "node copy-web.mjs",
+    "sync": "node copy-web.mjs && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/filesystem": "7.1.9",
+    "@capacitor/ios": "7.6.11",
+    "@capacitor/share": "7.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "7.6.11"
+  }
+}

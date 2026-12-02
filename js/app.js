@@ -488,7 +488,32 @@ export function collapsibleFilters(form) {
   label();
 }
 
+/** True inside the Android / iOS app (Capacitor), false in a normal browser. */
+export function isNativeApp() {
+  return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+}
+
+/* In the app a WebView cannot "download" a blob, so the file is saved to the app cache and the share sheet opens (Save to Files, Drive, WhatsApp, email...). */
+async function shareBlobNative(filename, blob) {
+  const { Filesystem, Share } = window.Capacitor.Plugins;
+  const data = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+  const saved = await Filesystem.writeFile({ path: filename, data, directory: 'CACHE' });
+  await Share.share({ title: filename, files: [saved.uri] });
+}
+
 export function downloadBlob(filename, blob) {
+  if (isNativeApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+    shareBlobNative(filename, blob).catch((e) => {
+      if (e && /cancel/i.test(String(e.message || e))) return;
+      toast('Could not save the file: ' + (e && e.message ? e.message : e), 'bad');
+    });
+    return;
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;

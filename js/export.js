@@ -4,7 +4,7 @@
  * ("Save as PDF"), which keeps Indian-language text and the ₹ sign intact.
  */
 import { api } from './api.js';
-import { html, esc, openModal, field, toast, errorMessage, withBusy, downloadBlob, fmtDate, fmtDateTime, titleCase } from './app.js';
+import { html, esc, openModal, field, toast, errorMessage, withBusy, downloadBlob, isNativeApp, fmtDate, fmtDateTime, titleCase } from './app.js';
 
 const SHEETJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 export const DATASETS = [
@@ -58,6 +58,11 @@ export async function downloadExcel(data) {
   ws['!cols'] = data.columns.map((c) => ({ wch: Math.min(60, Math.max(10, c.label.length + 2)) }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Export');
+  if (isNativeApp()) {
+    const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    downloadBlob(fileBase(data) + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    return;
+  }
   XLSX.writeFile(wb, fileBase(data) + '.xlsx');
 }
 

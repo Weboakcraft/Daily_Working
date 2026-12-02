@@ -9,7 +9,8 @@
 import { CONFIG } from './config.js';
 
 /* Keeps the app's own files in the browser, so a second visit does not re-download them. */
-if ('serviceWorker' in navigator) {
+/* Not in the Android / iOS app: its files are already on the phone, and a service worker there would bypass the app's local file server. */
+if ('serviceWorker' in navigator && !window.Capacitor) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* unsupported or blocked */ }); });
 }
 
